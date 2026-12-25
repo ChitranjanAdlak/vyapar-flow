@@ -1,0 +1,58 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma.js';
+import { requireAuth } from '../middleware/auth.js';
+
+export const paymentRouter = Router();
+paymentRouter.use(requireAuth);
+
+const paymentSchema = z.object({
+  customerId: z.string().min(1),
+  paymentDate: z.string().min(1),
+  amount: z.number().positive(),
+  mode: z.enum(['cash', 'upi', 'bank_transfer', 'other']),
+  referenceNumber: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+paymentRouter.get('/', async (_req, res, next) => {
+  try {
+    const payments = await prisma.payment.findMany({ orderBy: { createdAt: 'desc' } });
+    res.json(payments);
+  } catch (err) {
+    next(err);
+  }
+});
+
+paymentRouter.post('/', async (req, res, next) => {
+  try {
+    const input = paymentSchema.parse(req.body);
+    const customer = await prisma.customer.findUnique({ where: { id: input.customerId } });
+    if (!customer) {
+      res.status(404).json({ error: 'Selected customer not found' });
+      return;
+    }
+
+    const payment = await prisma.payment.create({
+      data: {
+        ...input,
+        createdAt: new Date().toISOString(),
+      },
+    });
+
+    const notification = await prisma.notification.create({
+      data: {
+        titleEn: 'Payment Received',
+        titleHi: 'भुगतान प्राप्त हुआ',
+        descriptionEn: `₹${payment.amount.toLocaleString('en-IN')} received from ${customer.name}.`,
+        descriptionHi: `${customer.name} से ₹${payment.amount.toLocaleString('en-IN')} प्राप्त हुए।`,
+        type: 'payment',
+        link: `/customers/${customer.id}`,
+      },
+    });
+
+    res.status(201).json({ payment, notification });
+  } catch (err) {
+    next(err);
+  }
+});
