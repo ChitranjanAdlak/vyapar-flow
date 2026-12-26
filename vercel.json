@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npx prisma generate --schema=server/prisma/schema.prisma && ([ -n \"$DATABASE_URL\" ] && npx prisma db push --schema=server/prisma/schema.prisma --skip-generate --force-reset || true) && npm run build",
+  "buildCommand": "npx prisma generate --schema=server/prisma/schema.prisma && ([ -n \"$DATABASE_URL\" ] && npx prisma db push --schema=server/prisma/schema.prisma --skip-generate || true) && npm run build",
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
