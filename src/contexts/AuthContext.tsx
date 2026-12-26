@@ -11,12 +11,25 @@ export interface AuthUser {
   name: string;
   email: string;
   role: string;
+  businessName?: string | null;
+  mobile?: string | null;
+  plan?: string;
+}
+
+export interface RegisterPayload {
+  name: string;
+  businessName: string;
+  mobile: string;
+  email: string;
+  password: string;
+  plan?: 'starter' | 'pro' | 'enterprise';
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
   isAuthLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
 }
 
@@ -61,8 +74,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.user);
   }, []);
 
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const res = await apiRequest<{ token: string; user: AuthUser }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setAuthToken(res.token);
+    setUser(res.user);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, isAuthLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthLoading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

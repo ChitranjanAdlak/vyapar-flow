@@ -13,6 +13,9 @@ model User {
   email        String   @unique
   passwordHash String
   role         String   @default("admin")
+  businessName String?
+  mobile       String?
+  plan         String   @default("starter")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }

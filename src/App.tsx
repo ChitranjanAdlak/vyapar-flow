@@ -6,7 +6,9 @@ import { ToastProvider } from '@/contexts/ToastContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { DataProvider } from '@/contexts/DataContext';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { LandingPage } from '@/pages/Landing/LandingPage';
 import { LoginPage } from '@/pages/Auth/LoginPage';
+import { RegisterPage } from '@/pages/Auth/RegisterPage';
 import { DashboardPage } from '@/pages/Dashboard/DashboardPage';
 import { CustomersPage } from '@/pages/Customers/CustomersPage';
 import { CustomerAccountPage } from '@/pages/CustomerAccount/CustomerAccountPage';
@@ -28,26 +30,31 @@ const AppRoutes: React.FC = () => {
     );
   }
 
-  if (!user) {
-    return <LoginPage />;
-  }
-
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="/customers" element={<CustomersPage />} />
-          <Route path="/customers/:id" element={<CustomerAccountPage />} />
-          <Route path="/deliveries" element={<DeliveriesPage />} />
-          <Route path="/drivers" element={<DriversPage />} />
-          <Route path="/payments" element={<PaymentsPage />} />
-          <Route path="/invoices" element={<InvoicesPage />} />
-          <Route path="/reports" element={<ReportsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+      {!user ? (
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
+        </Routes>
+      ) : (
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/customers/:id" element={<CustomerAccountPage />} />
+            <Route path="/deliveries" element={<DeliveriesPage />} />
+            <Route path="/drivers" element={<DriversPage />} />
+            <Route path="/payments" element={<PaymentsPage />} />
+            <Route path="/invoices" element={<InvoicesPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      )}
     </BrowserRouter>
   );
 };

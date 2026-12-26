@@ -11,6 +11,63 @@ const loginSchema = z.object({
   password: z.string().min(4),
 });
 
+const registerSchema = z.object({
+  name: z.string().trim().min(2),
+  businessName: z.string().trim().min(2),
+  mobile: z.string().trim().regex(/^[6-9]\d{9}$/),
+  email: z.string().trim().email(),
+  password: z.string().min(6),
+  plan: z.enum(['starter', 'pro', 'enterprise']).optional().default('starter'),
+});
+
+authRouter.post('/register', async (req, res, next) => {
+  try {
+    const input = registerSchema.parse(req.body);
+    const normalizedEmail = input.email.toLowerCase();
+
+    const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (existing) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(input.password, 10);
+    const user = await prisma.user.create({
+      data: {
+        name: input.name,
+        email: normalizedEmail,
+        passwordHash,
+        role: 'owner',
+        businessName: input.businessName,
+        mobile: input.mobile,
+        plan: input.plan,
+      },
+    });
+
+    const token = signToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      name: user.name,
+    });
+
+    res.status(201).json({
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        businessName: user.businessName,
+        mobile: user.mobile,
+        plan: user.plan,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 authRouter.post('/login', async (req, res, next) => {
   try {
     const { email, password } = loginSchema.parse(req.body);
@@ -40,6 +97,9 @@ authRouter.post('/login', async (req, res, next) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        businessName: user.businessName,
+        mobile: user.mobile,
+        plan: user.plan,
       },
     });
   } catch (err) {
@@ -51,7 +111,15 @@ authRouter.get('/me', requireAuth, async (req, res, next) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.userId },
-      select: { id: true, name: true, email: true, role: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        businessName: true,
+        mobile: true,
+        plan: true,
+      },
     });
     if (!user) {
       res.status(401).json({ error: 'User not found' });

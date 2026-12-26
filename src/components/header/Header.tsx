@@ -550,7 +550,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 pl-1.5 pr-2.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
             >
               <div className="h-7 w-7 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">
-                {settings.ownerName
+                {(user?.name || settings.ownerName)
                   .split(' ')
                   .map((p) => p[0])
                   .slice(0, 2)
@@ -559,10 +559,10 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <div className="hidden xl:block text-left">
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 leading-tight">
-                  {settings.ownerName}
+                  {user?.name || settings.ownerName}
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-                  {settings.ownerRole}
+                  {user?.businessName || settings.ownerRole}
                 </p>
               </div>
             </button>
@@ -571,10 +571,10 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-1.5 z-50">
                 <div className="px-3 py-2.5 border-b border-slate-100 dark:border-slate-800">
                   <p className="text-xs font-bold text-slate-900 dark:text-white">
-                    {settings.ownerName}
+                    {user?.name || settings.ownerName}
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {settings.ownerEmail}
+                    {user?.email || settings.ownerEmail}
                   </p>
                 </div>
                 <button
