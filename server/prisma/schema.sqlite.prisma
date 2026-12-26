@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("admin")
+  businessName String?
+  mobile       String?
+  plan         String   @default("starter")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model BusinessSettings {
+  id                     String   @id @default("default")
+  businessName           String
+  businessNameHi         String
+  tagline                String
+  address                String
+  cityState              String
+  mobile                 String
+  email                  String
+  defaultMarketRatePerKg Float
+  defaultProductName     String
+  gstEnabled             Boolean  @default(false)
+  gstin                  String   @default("")
+  gstRatePercent         Float    @default(5)
+  bankName               String
+  accountNumber          String
+  ifscCode               String
+  upiId                  String   @default("")
+  invoiceFooterNote      String   @default("")
+  ownerName              String
+  ownerRole              String
+  ownerEmail             String
+  updatedAt              DateTime @updatedAt
+}
+
+model Customer {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  mobile      String
+  address     String
+  villageCity String
+  createdAt   String
+  notes       String?
+  deliveries  Delivery[]
+  payments    Payment[]
+  trips       DriverTrip[]
+  updatedAt   DateTime     @updatedAt
+}
+
+model Delivery {
+  id              String   @id @default(cuid())
+  customerId      String
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  deliveryDate    String
+  deliveryPlace   String
+  product         String
+  quantityKg      Float
+  marketRatePerKg Float
+  actualRatePerKg Float
+  totalAmount     Float
+  billNumber      String   @unique
+  remarks         String?
+  createdAt       String
+}
+
+model Payment {
+  id              String   @id @default(cuid())
+  customerId      String
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  paymentDate     String
+  amount          Float
+  mode            String
+  referenceNumber String?
+  notes           String?
+  createdAt       String
+}
+
+model Driver {
+  id              String          @id @default(cuid())
+  code            String          @unique
+  name            String
+  mobile          String
+  vehicleNumber   String
+  vehicleType     String
+  licenseNumber   String
+  address         String
+  defaultTripFare Float           @default(1200)
+  status          String          @default("active")
+  joinedDate      String
+  notes           String?
+  trips           DriverTrip[]
+  payments        DriverPayment[]
+  updatedAt       DateTime        @updatedAt
+}
+
+model DriverTrip {
+  id           String    @id @default(cuid())
+  tripNumber   String    @unique
+  driverId     String
+  driver       Driver    @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  customerId   String?
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  tripDate     String
+  fromPlace    String
+  toPlace      String
+  loadWeightKg Float
+  distanceKm   Float?
+  tripFare     Float
+  routeExpense Float     @default(0)
+  totalPayable Float
+  remarks      String?
+  createdAt    String
+}
+
+model DriverPayment {
+  id              String  @id @default(cuid())
+  driverId        String
+  driver          Driver  @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  paymentDate     String
+  amount          Float
+  mode            String
+  paymentType     String
+  referenceNumber String?
+  notes           String?
+  createdAt       String
+}
+
+model Notification {
+  id            String   @id @default(cuid())
+  titleEn       String
+  titleHi       String
+  descriptionEn String
+  descriptionHi String
+  timeAgoEn     String   @default("Just now")
+  timeAgoHi     String   @default("अभी")
+  type          String
+  read          Boolean  @default(false)
+  link          String?
+  createdAt     DateTime @default(now())
+}
