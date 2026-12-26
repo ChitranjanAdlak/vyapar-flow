@@ -17,9 +17,13 @@ const deliverySchema = z.object({
   remarks: z.string().optional(),
 });
 
-deliveryRouter.get('/', async (_req, res, next) => {
+deliveryRouter.get('/', async (req, res, next) => {
   try {
-    const deliveries = await prisma.delivery.findMany({ orderBy: { createdAt: 'desc' } });
+    const userId = req.user!.userId;
+    const deliveries = await prisma.delivery.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
     res.json(deliveries);
   } catch (err) {
     next(err);
@@ -28,14 +32,20 @@ deliveryRouter.get('/', async (_req, res, next) => {
 
 deliveryRouter.post('/', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
     const input = deliverySchema.parse(req.body);
-    const customer = await prisma.customer.findUnique({ where: { id: input.customerId } });
+    const customer = await prisma.customer.findFirst({
+      where: { id: input.customerId, userId },
+    });
     if (!customer) {
       res.status(404).json({ error: 'Selected customer not found' });
       return;
     }
 
-    const existingBills = await prisma.delivery.findMany({ select: { billNumber: true } });
+    const existingBills = await prisma.delivery.findMany({
+      where: { userId },
+      select: { billNumber: true },
+    });
     const year = new Date().getFullYear();
     const maxNum = existingBills.reduce((max, d) => {
       const m = d.billNumber.match(/(\d+)$/);
@@ -47,6 +57,7 @@ deliveryRouter.post('/', async (req, res, next) => {
     const delivery = await prisma.delivery.create({
       data: {
         ...input,
+        userId,
         billNumber,
         totalAmount,
         createdAt: new Date().toISOString(),
@@ -55,6 +66,7 @@ deliveryRouter.post('/', async (req, res, next) => {
 
     const notification = await prisma.notification.create({
       data: {
+        userId,
         titleEn: 'Delivery Dispatched',
         titleHi: 'नई डिलीवरी दर्ज',
         descriptionEn: `${delivery.quantityKg} KG to ${customer.name} (${delivery.deliveryPlace}) — ${delivery.billNumber}`,

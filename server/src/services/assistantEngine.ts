@@ -112,7 +112,8 @@ function detectPaymentMode(text: string): 'cash' | 'upi' | 'bank_transfer' | 'ot
 
 export async function processAssistantMessage(
   message: string,
-  language: Language
+  language: Language,
+  userId: string
 ): Promise<AssistantResponse> {
   const [
     customers,
@@ -123,13 +124,13 @@ export async function processAssistantMessage(
     driverPayments,
     settings,
   ] = await Promise.all([
-    prisma.customer.findMany(),
-    prisma.delivery.findMany({ orderBy: { deliveryDate: 'desc' } }),
-    prisma.payment.findMany({ orderBy: { paymentDate: 'desc' } }),
-    prisma.driver.findMany(),
-    prisma.driverTrip.findMany({ orderBy: { tripDate: 'desc' } }),
-    prisma.driverPayment.findMany({ orderBy: { paymentDate: 'desc' } }),
-    prisma.businessSettings.findUnique({ where: { id: 'default' } }),
+    prisma.customer.findMany({ where: { userId } }),
+    prisma.delivery.findMany({ where: { userId }, orderBy: { deliveryDate: 'desc' } }),
+    prisma.payment.findMany({ where: { userId }, orderBy: { paymentDate: 'desc' } }),
+    prisma.driver.findMany({ where: { userId } }),
+    prisma.driverTrip.findMany({ where: { userId }, orderBy: { tripDate: 'desc' } }),
+    prisma.driverPayment.findMany({ where: { userId }, orderBy: { paymentDate: 'desc' } }),
+    prisma.businessSettings.findUnique({ where: { userId } }),
   ]);
 
   // Compute rich customer stats

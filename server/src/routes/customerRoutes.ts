@@ -18,9 +18,13 @@ function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-customerRouter.get('/', async (_req, res, next) => {
+customerRouter.get('/', async (req, res, next) => {
   try {
-    const customers = await prisma.customer.findMany({ orderBy: { createdAt: 'desc' } });
+    const userId = req.user!.userId;
+    const customers = await prisma.customer.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
     res.json(customers);
   } catch (err) {
     next(err);
@@ -29,8 +33,12 @@ customerRouter.get('/', async (_req, res, next) => {
 
 customerRouter.post('/', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
     const input = customerSchema.parse(req.body);
-    const all = await prisma.customer.findMany({ select: { code: true } });
+    const all = await prisma.customer.findMany({
+      where: { userId },
+      select: { code: true },
+    });
     const maxNum = all.reduce((max, c) => {
       const m = c.code.match(/(\d+)$/);
       return Math.max(max, m ? Number(m[1]) : 1000);
@@ -40,6 +48,7 @@ customerRouter.post('/', async (req, res, next) => {
     const customer = await prisma.customer.create({
       data: {
         ...input,
+        userId,
         code,
         createdAt: todayISO(),
       },
@@ -47,6 +56,7 @@ customerRouter.post('/', async (req, res, next) => {
 
     const notification = await prisma.notification.create({
       data: {
+        userId,
         titleEn: 'New Customer Added',
         titleHi: 'नया ग्राहक जोड़ा गया',
         descriptionEn: `${customer.name} (${customer.villageCity}) added as ${customer.code}.`,
@@ -64,9 +74,18 @@ customerRouter.post('/', async (req, res, next) => {
 
 customerRouter.put('/:id', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
+    const existing = await prisma.customer.findFirst({
+      where: { id: req.params.id, userId },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Customer not found' });
+      return;
+    }
+
     const input = customerSchema.parse(req.body);
     const customer = await prisma.customer.update({
-      where: { id: req.params.id },
+      where: { id: existing.id },
       data: input,
     });
     res.json({ customer });
@@ -77,7 +96,15 @@ customerRouter.put('/:id', async (req, res, next) => {
 
 customerRouter.delete('/:id', async (req, res, next) => {
   try {
-    await prisma.customer.delete({ where: { id: req.params.id } });
+    const userId = req.user!.userId;
+    const existing = await prisma.customer.findFirst({
+      where: { id: req.params.id, userId },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Customer not found' });
+      return;
+    }
+    await prisma.customer.delete({ where: { id: existing.id } });
     res.status(204).send();
   } catch (err) {
     next(err);

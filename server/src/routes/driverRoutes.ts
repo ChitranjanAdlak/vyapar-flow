@@ -41,12 +41,13 @@ const driverPaymentSchema = z.object({
   notes: z.string().optional(),
 });
 
-driverRouter.get('/', async (_req, res, next) => {
+driverRouter.get('/', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
     const [drivers, trips, payments] = await Promise.all([
-      prisma.driver.findMany({ orderBy: { joinedDate: 'desc' } }),
-      prisma.driverTrip.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.driverPayment.findMany({ orderBy: { createdAt: 'desc' } }),
+      prisma.driver.findMany({ where: { userId }, orderBy: { joinedDate: 'desc' } }),
+      prisma.driverTrip.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+      prisma.driverPayment.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
     ]);
     res.json({ drivers, trips, payments });
   } catch (err) {
@@ -56,8 +57,12 @@ driverRouter.get('/', async (_req, res, next) => {
 
 driverRouter.post('/', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
     const input = driverSchema.parse(req.body);
-    const existing = await prisma.driver.findMany({ select: { code: true } });
+    const existing = await prisma.driver.findMany({
+      where: { userId },
+      select: { code: true },
+    });
     const maxNum = existing.reduce((max, d) => {
       const m = d.code.match(/(\d+)$/);
       return Math.max(max, m ? Number(m[1]) : 100);
@@ -66,6 +71,7 @@ driverRouter.post('/', async (req, res, next) => {
     const driver = await prisma.driver.create({
       data: {
         ...input,
+        userId,
         code: `DRV-${maxNum + 1}`,
         joinedDate: new Date().toISOString().slice(0, 10),
       },
@@ -78,9 +84,18 @@ driverRouter.post('/', async (req, res, next) => {
 
 driverRouter.put('/:id', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
+    const existing = await prisma.driver.findFirst({
+      where: { id: req.params.id, userId },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Driver not found' });
+      return;
+    }
+
     const input = driverSchema.parse(req.body);
     const driver = await prisma.driver.update({
-      where: { id: req.params.id },
+      where: { id: existing.id },
       data: input,
     });
     res.json({ driver });
@@ -91,7 +106,15 @@ driverRouter.put('/:id', async (req, res, next) => {
 
 driverRouter.delete('/:id', async (req, res, next) => {
   try {
-    await prisma.driver.delete({ where: { id: req.params.id } });
+    const userId = req.user!.userId;
+    const existing = await prisma.driver.findFirst({
+      where: { id: req.params.id, userId },
+    });
+    if (!existing) {
+      res.status(404).json({ error: 'Driver not found' });
+      return;
+    }
+    await prisma.driver.delete({ where: { id: existing.id } });
     res.status(204).send();
   } catch (err) {
     next(err);
@@ -100,14 +123,28 @@ driverRouter.delete('/:id', async (req, res, next) => {
 
 driverRouter.post('/trips', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
     const input = tripSchema.parse(req.body);
-    const driver = await prisma.driver.findUnique({ where: { id: input.driverId } });
+    const driver = await prisma.driver.findFirst({
+      where: { id: input.driverId, userId },
+    });
     if (!driver) {
       res.status(404).json({ error: 'Selected driver not found' });
       return;
     }
 
-    const existingTrips = await prisma.driverTrip.findMany({ select: { tripNumber: true } });
+    let safeCustomerId: string | null = null;
+    if (input.customerId) {
+      const cust = await prisma.customer.findFirst({
+        where: { id: input.customerId, userId },
+      });
+      if (cust) safeCustomerId = cust.id;
+    }
+
+    const existingTrips = await prisma.driverTrip.findMany({
+      where: { userId },
+      select: { tripNumber: true },
+    });
     const year = new Date().getFullYear();
     const maxNum = existingTrips.reduce((max, t) => {
       const m = t.tripNumber.match(/(\d+)$/);
@@ -119,7 +156,8 @@ driverRouter.post('/trips', async (req, res, next) => {
     const trip = await prisma.driverTrip.create({
       data: {
         ...input,
-        customerId: input.customerId || null,
+        userId,
+        customerId: safeCustomerId,
         tripNumber,
         totalPayable,
         createdAt: new Date().toISOString(),
@@ -128,6 +166,7 @@ driverRouter.post('/trips', async (req, res, next) => {
 
     const notification = await prisma.notification.create({
       data: {
+        userId,
         titleEn: 'Driver Trip Recorded',
         titleHi: 'ड्राइवर ट्रिप दर्ज हुई',
         descriptionEn: `${driver.name}: ${trip.fromPlace} → ${trip.toPlace} (₹${totalPayable.toLocaleString('en-IN')})`,
@@ -145,8 +184,11 @@ driverRouter.post('/trips', async (req, res, next) => {
 
 driverRouter.post('/payments', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
     const input = driverPaymentSchema.parse(req.body);
-    const driver = await prisma.driver.findUnique({ where: { id: input.driverId } });
+    const driver = await prisma.driver.findFirst({
+      where: { id: input.driverId, userId },
+    });
     if (!driver) {
       res.status(404).json({ error: 'Selected driver not found' });
       return;
@@ -155,12 +197,14 @@ driverRouter.post('/payments', async (req, res, next) => {
     const payment = await prisma.driverPayment.create({
       data: {
         ...input,
+        userId,
         createdAt: new Date().toISOString(),
       },
     });
 
     const notification = await prisma.notification.create({
       data: {
+        userId,
         titleEn: 'Driver Payment Recorded',
         titleHi: 'ड्राइवर भुगतान दर्ज हुआ',
         descriptionEn: `₹${payment.amount.toLocaleString('en-IN')} paid to ${driver.name}.`,

@@ -8,20 +8,30 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         String   @default("admin")
-  businessName String?
-  mobile       String?
-  plan         String   @default("starter")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String            @id @default(cuid())
+  name           String
+  email          String            @unique
+  passwordHash   String
+  role           String            @default("admin")
+  businessName   String?
+  mobile         String?
+  plan           String            @default("starter")
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  settings       BusinessSettings?
+  customers      Customer[]
+  deliveries     Delivery[]
+  payments       Payment[]
+  drivers        Driver[]
+  driverTrips    DriverTrip[]
+  driverPayments DriverPayment[]
+  notifications  Notification[]
 }
 
 model BusinessSettings {
-  id                     String   @id @default("default")
+  id                     String   @id @default(cuid())
+  userId                 String   @unique
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   businessName           String
   businessNameHi         String
   tagline                String
@@ -47,7 +57,9 @@ model BusinessSettings {
 
 model Customer {
   id          String       @id @default(cuid())
-  code        String       @unique
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code        String
   name        String
   mobile      String
   address     String
@@ -58,10 +70,15 @@ model Customer {
   payments    Payment[]
   trips       DriverTrip[]
   updatedAt   DateTime     @updatedAt
+
+  @@unique([userId, code])
+  @@index([userId])
 }
 
 model Delivery {
   id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   customerId      String
   customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   deliveryDate    String
@@ -71,13 +88,18 @@ model Delivery {
   marketRatePerKg Float
   actualRatePerKg Float
   totalAmount     Float
-  billNumber      String   @unique
+  billNumber      String
   remarks         String?
   createdAt       String
+
+  @@unique([userId, billNumber])
+  @@index([userId])
 }
 
 model Payment {
   id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   customerId      String
   customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   paymentDate     String
@@ -86,11 +108,15 @@ model Payment {
   referenceNumber String?
   notes           String?
   createdAt       String
+
+  @@index([userId])
 }
 
 model Driver {
   id              String          @id @default(cuid())
-  code            String          @unique
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code            String
   name            String
   mobile          String
   vehicleNumber   String
@@ -104,11 +130,16 @@ model Driver {
   trips           DriverTrip[]
   payments        DriverPayment[]
   updatedAt       DateTime        @updatedAt
+
+  @@unique([userId, code])
+  @@index([userId])
 }
 
 model DriverTrip {
   id           String    @id @default(cuid())
-  tripNumber   String    @unique
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tripNumber   String
   driverId     String
   driver       Driver    @relation(fields: [driverId], references: [id], onDelete: Cascade)
   customerId   String?
@@ -123,10 +154,15 @@ model DriverTrip {
   totalPayable Float
   remarks      String?
   createdAt    String
+
+  @@unique([userId, tripNumber])
+  @@index([userId])
 }
 
 model DriverPayment {
   id              String  @id @default(cuid())
+  userId          String
+  user            User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   driverId        String
   driver          Driver  @relation(fields: [driverId], references: [id], onDelete: Cascade)
   paymentDate     String
@@ -136,10 +172,14 @@ model DriverPayment {
   referenceNumber String?
   notes           String?
   createdAt       String
+
+  @@index([userId])
 }
 
 model Notification {
   id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   titleEn       String
   titleHi       String
   descriptionEn String
@@ -150,4 +190,6 @@ model Notification {
   read          Boolean  @default(false)
   link          String?
   createdAt     DateTime @default(now())
+
+  @@index([userId])
 }

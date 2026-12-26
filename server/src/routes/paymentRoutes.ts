@@ -15,9 +15,13 @@ const paymentSchema = z.object({
   notes: z.string().optional(),
 });
 
-paymentRouter.get('/', async (_req, res, next) => {
+paymentRouter.get('/', async (req, res, next) => {
   try {
-    const payments = await prisma.payment.findMany({ orderBy: { createdAt: 'desc' } });
+    const userId = req.user!.userId;
+    const payments = await prisma.payment.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
     res.json(payments);
   } catch (err) {
     next(err);
@@ -26,8 +30,11 @@ paymentRouter.get('/', async (_req, res, next) => {
 
 paymentRouter.post('/', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
     const input = paymentSchema.parse(req.body);
-    const customer = await prisma.customer.findUnique({ where: { id: input.customerId } });
+    const customer = await prisma.customer.findFirst({
+      where: { id: input.customerId, userId },
+    });
     if (!customer) {
       res.status(404).json({ error: 'Selected customer not found' });
       return;
@@ -36,12 +43,14 @@ paymentRouter.post('/', async (req, res, next) => {
     const payment = await prisma.payment.create({
       data: {
         ...input,
+        userId,
         createdAt: new Date().toISOString(),
       },
     });
 
     const notification = await prisma.notification.create({
       data: {
+        userId,
         titleEn: 'Payment Received',
         titleHi: 'भुगतान प्राप्त हुआ',
         descriptionEn: `₹${payment.amount.toLocaleString('en-IN')} received from ${customer.name}.`,

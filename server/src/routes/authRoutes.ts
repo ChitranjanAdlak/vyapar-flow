@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
+import { buildDefaultSettingsForUser } from '../lib/seedData.js';
 
 export const authRouter = Router();
 
@@ -32,16 +33,44 @@ authRouter.post('/register', async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(input.password, 10);
-    const user = await prisma.user.create({
-      data: {
-        name: input.name,
-        email: normalizedEmail,
-        passwordHash,
-        role: 'owner',
-        businessName: input.businessName,
-        mobile: input.mobile,
-        plan: input.plan,
-      },
+
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          name: input.name,
+          email: normalizedEmail,
+          passwordHash,
+          role: 'owner',
+          businessName: input.businessName,
+          mobile: input.mobile,
+          plan: input.plan,
+        },
+      });
+
+      await tx.businessSettings.create({
+        data: buildDefaultSettingsForUser({
+          userId: created.id,
+          ownerName: created.name,
+          ownerEmail: created.email,
+          businessName: input.businessName,
+          mobile: input.mobile,
+        }),
+      });
+
+      await tx.notification.create({
+        data: {
+          userId: created.id,
+          titleEn: 'Welcome to Pashu Aahar ERP',
+          titleHi: 'पशु आहार ERP में स्वागत है',
+          descriptionEn: `Your private workspace for ${input.businessName} is ready. Add your first customer or delivery!`,
+          descriptionHi: `${input.businessName} के लिए आपका निजी कार्यक्षेत्र तैयार है। अपना पहला ग्राहक या डिलीवरी जोड़ें!`,
+          type: 'alert',
+          read: false,
+          link: '/customers',
+        },
+      });
+
+      return created;
     });
 
     const token = signToken({

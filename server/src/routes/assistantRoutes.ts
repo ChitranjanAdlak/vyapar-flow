@@ -32,7 +32,7 @@ const executeSchema = z.object({
 assistantRouter.post('/chat', async (req, res, next) => {
   try {
     const { message, language } = chatSchema.parse(req.body);
-    const response = await processAssistantMessage(message, language);
+    const response = await processAssistantMessage(message, language, req.user!.userId);
     res.json(response);
   } catch (err) {
     next(err);
@@ -44,17 +44,19 @@ assistantRouter.post('/execute', async (req, res, next) => {
     const parsed = executeSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(403).json({
-        error: 'Double permission (Step 1 + Step 2 confirmation) is required before executing AI actions.',
+        error:
+          'Double permission (Step 1 + Step 2 confirmation) is required before executing AI actions.',
       });
       return;
     }
 
+    const userId = req.user!.userId;
     const { type, payload } = parsed.data.action;
 
     if (type === 'update_market_rate') {
       const rate = z.coerce.number().positive().parse(payload.rate);
       await prisma.businessSettings.update({
-        where: { id: 'default' },
+        where: { userId },
         data: { defaultMarketRatePerKg: rate },
       });
       res.json({
@@ -77,7 +79,10 @@ assistantRouter.post('/execute', async (req, res, next) => {
         })
         .parse(payload);
 
-      const all = await prisma.customer.findMany({ select: { code: true } });
+      const all = await prisma.customer.findMany({
+        where: { userId },
+        select: { code: true },
+      });
       const maxNum = all.reduce((max, c) => {
         const m = c.code.match(/(\d+)$/);
         return Math.max(max, m ? Number(m[1]) : 1000);
@@ -86,6 +91,7 @@ assistantRouter.post('/execute', async (req, res, next) => {
       const customer = await prisma.customer.create({
         data: {
           ...input,
+          userId,
           code: `PA-${maxNum + 1}`,
           createdAt: new Date().toISOString().slice(0, 10),
         },
@@ -113,13 +119,18 @@ assistantRouter.post('/execute', async (req, res, next) => {
         })
         .parse(payload);
 
-      const customer = await prisma.customer.findUnique({ where: { id: input.customerId } });
+      const customer = await prisma.customer.findFirst({
+        where: { id: input.customerId, userId },
+      });
       if (!customer) {
         res.status(404).json({ error: 'Customer not found' });
         return;
       }
 
-      const existingBills = await prisma.delivery.findMany({ select: { billNumber: true } });
+      const existingBills = await prisma.delivery.findMany({
+        where: { userId },
+        select: { billNumber: true },
+      });
       const year = new Date().getFullYear();
       const maxNum = existingBills.reduce((max, d) => {
         const m = d.billNumber.match(/(\d+)$/);
@@ -131,6 +142,7 @@ assistantRouter.post('/execute', async (req, res, next) => {
       const delivery = await prisma.delivery.create({
         data: {
           ...input,
+          userId,
           billNumber,
           totalAmount,
           createdAt: new Date().toISOString(),
@@ -139,6 +151,7 @@ assistantRouter.post('/execute', async (req, res, next) => {
 
       await prisma.notification.create({
         data: {
+          userId,
           titleEn: 'AI Assistant: Delivery Recorded',
           titleHi: 'AI सहायक: नई डिलीवरी दर्ज',
           descriptionEn: `${delivery.quantityKg} KG to ${customer.name} — ${delivery.billNumber}`,
@@ -168,7 +181,9 @@ assistantRouter.post('/execute', async (req, res, next) => {
         })
         .parse(payload);
 
-      const customer = await prisma.customer.findUnique({ where: { id: input.customerId } });
+      const customer = await prisma.customer.findFirst({
+        where: { id: input.customerId, userId },
+      });
       if (!customer) {
         res.status(404).json({ error: 'Customer not found' });
         return;
@@ -177,12 +192,14 @@ assistantRouter.post('/execute', async (req, res, next) => {
       const payment = await prisma.payment.create({
         data: {
           ...input,
+          userId,
           createdAt: new Date().toISOString(),
         },
       });
 
       await prisma.notification.create({
         data: {
+          userId,
           titleEn: 'AI Assistant: Payment Received',
           titleHi: 'AI सहायक: भुगतान दर्ज हुआ',
           descriptionEn: `₹${payment.amount.toLocaleString('en-IN')} received from ${customer.name}.`,
@@ -215,13 +232,18 @@ assistantRouter.post('/execute', async (req, res, next) => {
         })
         .parse(payload);
 
-      const driver = await prisma.driver.findUnique({ where: { id: input.driverId } });
+      const driver = await prisma.driver.findFirst({
+        where: { id: input.driverId, userId },
+      });
       if (!driver) {
         res.status(404).json({ error: 'Driver not found' });
         return;
       }
 
-      const existingTrips = await prisma.driverTrip.findMany({ select: { tripNumber: true } });
+      const existingTrips = await prisma.driverTrip.findMany({
+        where: { userId },
+        select: { tripNumber: true },
+      });
       const year = new Date().getFullYear();
       const maxNum = existingTrips.reduce((max, t) => {
         const m = t.tripNumber.match(/(\d+)$/);
@@ -233,6 +255,7 @@ assistantRouter.post('/execute', async (req, res, next) => {
       await prisma.driverTrip.create({
         data: {
           ...input,
+          userId,
           tripNumber,
           totalPayable,
           createdAt: new Date().toISOString(),
@@ -255,12 +278,16 @@ assistantRouter.post('/execute', async (req, res, next) => {
           paymentDate: z.string().min(1),
           amount: z.coerce.number().positive(),
           mode: z.enum(['cash', 'upi', 'bank_transfer', 'other']),
-          paymentType: z.enum(['trip_settlement', 'advance', 'bhatta', 'salary']).default('trip_settlement'),
+          paymentType: z
+            .enum(['trip_settlement', 'advance', 'bhatta', 'salary'])
+            .default('trip_settlement'),
           notes: z.string().optional(),
         })
         .parse(payload);
 
-      const driver = await prisma.driver.findUnique({ where: { id: input.driverId } });
+      const driver = await prisma.driver.findFirst({
+        where: { id: input.driverId, userId },
+      });
       if (!driver) {
         res.status(404).json({ error: 'Driver not found' });
         return;
@@ -269,6 +296,7 @@ assistantRouter.post('/execute', async (req, res, next) => {
       await prisma.driverPayment.create({
         data: {
           ...input,
+          userId,
           createdAt: new Date().toISOString(),
         },
       });
@@ -284,12 +312,18 @@ assistantRouter.post('/execute', async (req, res, next) => {
 
     if (type === 'delete_customer') {
       const customerId = z.string().min(1).parse(payload.customerId);
-      const cust = await prisma.customer.findUnique({ where: { id: customerId } });
-      await prisma.customer.delete({ where: { id: customerId } });
+      const cust = await prisma.customer.findFirst({
+        where: { id: customerId, userId },
+      });
+      if (!cust) {
+        res.status(404).json({ error: 'Customer not found' });
+        return;
+      }
+      await prisma.customer.delete({ where: { id: cust.id } });
       res.json({
         ok: true,
-        summaryEn: `Customer "${cust?.name ?? customerId}" removed.`,
-        summaryHi: `ग्राहक "${cust?.name ?? customerId}" हटाया गया।`,
+        summaryEn: `Customer "${cust.name}" removed.`,
+        summaryHi: `ग्राहक "${cust.name}" हटाया गया।`,
         link: '/customers',
       });
     }

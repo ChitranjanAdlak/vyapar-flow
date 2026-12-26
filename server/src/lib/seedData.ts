@@ -1,50 +1,57 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma.js';
 
-export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
-  const passwordHash = await bcrypt.hash('Admin@123', 10);
+export function buildDefaultSettingsForUser(params: {
+  userId: string;
+  ownerName: string;
+  ownerEmail: string;
+  businessName: string;
+  mobile?: string;
+}) {
+  return {
+    userId: params.userId,
+    businessName: params.businessName,
+    businessNameHi: params.businessName,
+    tagline: 'Wholesale & Retail Cattle Feed Supplier',
+    address: 'Main Market Road',
+    cityState: 'Madhya Pradesh',
+    mobile: params.mobile || '9800000000',
+    email: params.ownerEmail,
+    defaultMarketRatePerKg: 26,
+    defaultProductName: 'Pashu Aahar',
+    gstEnabled: false,
+    gstin: '',
+    gstRatePercent: 5,
+    bankName: 'State Bank of India',
+    accountNumber: '00000000000',
+    ifscCode: 'SBIN0000000',
+    upiId: '',
+    invoiceFooterNote: 'Thank you for your business!',
+    ownerName: params.ownerName,
+    ownerRole: 'Business Owner',
+    ownerEmail: params.ownerEmail,
+  };
+}
 
-  if (options?.resetAdmin) {
-    await prisma.user.upsert({
-      where: { email: 'vikram@shreepashuaahar.in' },
-      update: { name: 'Vikram Verma', passwordHash, role: 'admin' },
-      create: {
-        name: 'Vikram Verma',
-        email: 'vikram@shreepashuaahar.in',
-        passwordHash,
-        role: 'admin',
-      },
-    });
-  } else {
-    const existingAdmin = await prisma.user.findUnique({
-      where: { email: 'vikram@shreepashuaahar.in' },
-    });
-    if (!existingAdmin) {
-      await prisma.user.create({
-        data: {
-          name: 'Vikram Verma',
-          email: 'vikram@shreepashuaahar.in',
-          passwordHash,
-          role: 'admin',
-        },
-      });
-    }
-  }
-
+export async function clearUserWorkspaceData(userId: string): Promise<void> {
   await prisma.$transaction([
-    prisma.driverPayment.deleteMany(),
-    prisma.driverTrip.deleteMany(),
-    prisma.driver.deleteMany(),
-    prisma.payment.deleteMany(),
-    prisma.delivery.deleteMany(),
-    prisma.customer.deleteMany(),
-    prisma.notification.deleteMany(),
-    prisma.businessSettings.deleteMany(),
+    prisma.driverPayment.deleteMany({ where: { userId } }),
+    prisma.driverTrip.deleteMany({ where: { userId } }),
+    prisma.driver.deleteMany({ where: { userId } }),
+    prisma.payment.deleteMany({ where: { userId } }),
+    prisma.delivery.deleteMany({ where: { userId } }),
+    prisma.customer.deleteMany({ where: { userId } }),
+    prisma.notification.deleteMany({ where: { userId } }),
   ]);
+}
+
+export async function seedVikramWorkspace(userId: string): Promise<void> {
+  await clearUserWorkspaceData(userId);
+  await prisma.businessSettings.deleteMany({ where: { userId } });
 
   await prisma.businessSettings.create({
     data: {
-      id: 'default',
+      userId,
       businessName: 'Shree Pashu Aahar Kendra',
       businessNameHi: 'श्री पशु आहार केंद्र',
       tagline: 'Wholesale & Retail Cattle Feed Supplier',
@@ -73,6 +80,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
     data: [
       {
         id: 'c1',
+        userId,
         code: 'PA-1001',
         name: 'Ramesh Yadav (Yadav Dairy)',
         mobile: '9826145210',
@@ -83,6 +91,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'c2',
+        userId,
         code: 'PA-1002',
         name: 'Suresh Patel',
         mobile: '9425078341',
@@ -93,6 +102,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'c3',
+        userId,
         code: 'PA-1003',
         name: 'Gopal Krishna Gaushala',
         mobile: '9981234509',
@@ -103,6 +113,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'c4',
+        userId,
         code: 'PA-1004',
         name: 'Mahendra Chouhan',
         mobile: '9754098123',
@@ -112,6 +123,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'c5',
+        userId,
         code: 'PA-1005',
         name: 'Kamlesh Deshmukh (Narmada Dairy)',
         mobile: '9893112245',
@@ -121,6 +133,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'c6',
+        userId,
         code: 'PA-1006',
         name: 'Anita Verma',
         mobile: '9179054321',
@@ -130,6 +143,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'c7',
+        userId,
         code: 'PA-1007',
         name: 'Dinesh Raghuwanshi',
         mobile: '9630445512',
@@ -139,6 +153,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'c8',
+        userId,
         code: 'PA-1008',
         name: 'Harishankar Pawar',
         mobile: '9827361904',
@@ -153,6 +168,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
     data: [
       {
         id: 'd1',
+        userId,
         customerId: 'c1',
         deliveryDate: '2026-07-14',
         deliveryPlace: 'Betul',
@@ -167,6 +183,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd2',
+        userId,
         customerId: 'c2',
         deliveryDate: '2026-07-22',
         deliveryPlace: 'Amla',
@@ -181,6 +198,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd3',
+        userId,
         customerId: 'c3',
         deliveryDate: '2026-08-09',
         deliveryPlace: 'Shahpur',
@@ -195,6 +213,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd4',
+        userId,
         customerId: 'c4',
         deliveryDate: '2026-08-24',
         deliveryPlace: 'Multai',
@@ -208,6 +227,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd5',
+        userId,
         customerId: 'c5',
         deliveryDate: '2026-09-12',
         deliveryPlace: 'Chicholi',
@@ -221,6 +241,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd6',
+        userId,
         customerId: 'c6',
         deliveryDate: '2026-09-27',
         deliveryPlace: 'Bhainsdehi',
@@ -234,6 +255,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd7',
+        userId,
         customerId: 'c3',
         deliveryDate: '2026-10-15',
         deliveryPlace: 'Shahpur',
@@ -248,6 +270,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd8',
+        userId,
         customerId: 'c7',
         deliveryDate: '2026-10-28',
         deliveryPlace: 'Amla',
@@ -261,6 +284,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd9',
+        userId,
         customerId: 'c2',
         deliveryDate: '2026-11-11',
         deliveryPlace: 'Amla',
@@ -274,6 +298,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd10',
+        userId,
         customerId: 'c5',
         deliveryDate: '2026-11-26',
         deliveryPlace: 'Chicholi',
@@ -287,6 +312,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd11',
+        userId,
         customerId: 'c1',
         deliveryDate: '2026-12-20',
         deliveryPlace: 'Betul',
@@ -301,6 +327,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd12',
+        userId,
         customerId: 'c1',
         deliveryDate: '2026-12-22',
         deliveryPlace: 'Amla',
@@ -315,6 +342,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd13',
+        userId,
         customerId: 'c8',
         deliveryDate: '2026-12-23',
         deliveryPlace: 'Betul',
@@ -328,6 +356,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'd14',
+        userId,
         customerId: 'c4',
         deliveryDate: '2026-12-24',
         deliveryPlace: 'Multai',
@@ -347,6 +376,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
     data: [
       {
         id: 'p1',
+        userId,
         customerId: 'c1',
         paymentDate: '2026-07-25',
         amount: 12000,
@@ -357,6 +387,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p2',
+        userId,
         customerId: 'c2',
         paymentDate: '2026-08-05',
         amount: 18800,
@@ -367,6 +398,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p3',
+        userId,
         customerId: 'c3',
         paymentDate: '2026-08-20',
         amount: 25000,
@@ -377,6 +409,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p4',
+        userId,
         customerId: 'c4',
         paymentDate: '2026-09-04',
         amount: 15000,
@@ -387,6 +420,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p5',
+        userId,
         customerId: 'c5',
         paymentDate: '2026-09-25',
         amount: 20000,
@@ -396,6 +430,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p6',
+        userId,
         customerId: 'c6',
         paymentDate: '2026-10-08',
         amount: 10000,
@@ -406,6 +441,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p7',
+        userId,
         customerId: 'c3',
         paymentDate: '2026-11-02',
         amount: 30000,
@@ -415,6 +451,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p8',
+        userId,
         customerId: 'c7',
         paymentDate: '2026-11-18',
         amount: 10000,
@@ -424,6 +461,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p9',
+        userId,
         customerId: 'c2',
         paymentDate: '2026-12-03',
         amount: 12000,
@@ -434,6 +472,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p10',
+        userId,
         customerId: 'c5',
         paymentDate: '2026-12-12',
         amount: 15000,
@@ -443,6 +482,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p11',
+        userId,
         customerId: 'c1',
         paymentDate: '2026-12-21',
         amount: 2000,
@@ -453,6 +493,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'p12',
+        userId,
         customerId: 'c8',
         paymentDate: '2026-12-24',
         amount: 6000,
@@ -468,6 +509,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
     data: [
       {
         id: 'drv1',
+        userId,
         code: 'DRV-101',
         name: 'Mohan Singh Thakur',
         mobile: '9826541201',
@@ -482,6 +524,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'drv2',
+        userId,
         code: 'DRV-102',
         name: 'Rajesh Vishwakarma',
         mobile: '9425387109',
@@ -496,6 +539,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'drv3',
+        userId,
         code: 'DRV-103',
         name: 'Sandeep Yadav',
         mobile: '9754218890',
@@ -509,6 +553,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'drv4',
+        userId,
         code: 'DRV-104',
         name: 'Raju Dhurve',
         mobile: '9981443210',
@@ -528,6 +573,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
     data: [
       {
         id: 'trp1',
+        userId,
         tripNumber: 'TRP-2026-001',
         driverId: 'drv1',
         tripDate: '2026-12-20',
@@ -544,6 +590,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'trp2',
+        userId,
         tripNumber: 'TRP-2026-002',
         driverId: 'drv1',
         tripDate: '2026-12-22',
@@ -560,6 +607,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'trp3',
+        userId,
         tripNumber: 'TRP-2026-003',
         driverId: 'drv2',
         tripDate: '2026-12-23',
@@ -576,6 +624,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'trp4',
+        userId,
         tripNumber: 'TRP-2026-004',
         driverId: 'drv3',
         tripDate: '2026-12-24',
@@ -592,6 +641,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'trp5',
+        userId,
         tripNumber: 'TRP-2026-005',
         driverId: 'drv2',
         tripDate: '2026-12-15',
@@ -613,6 +663,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
     data: [
       {
         id: 'dp1',
+        userId,
         driverId: 'drv1',
         paymentDate: '2026-12-21',
         amount: 1200,
@@ -624,6 +675,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'dp2',
+        userId,
         driverId: 'drv2',
         paymentDate: '2026-12-18',
         amount: 1900,
@@ -635,6 +687,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
       {
         id: 'dp3',
+        userId,
         driverId: 'drv3',
         paymentDate: '2026-12-24',
         amount: 500,
@@ -650,7 +703,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
   await prisma.notification.createMany({
     data: [
       {
-        id: 'n1',
+        userId,
         titleEn: 'New Delivery Recorded',
         titleHi: 'नई डिलीवरी दर्ज हुई',
         descriptionEn: '650 KG Pashu Aahar dispatched to Mahendra Chouhan (Multai).',
@@ -662,7 +715,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
         link: '/deliveries',
       },
       {
-        id: 'n2',
+        userId,
         titleEn: 'UPI Payment Received',
         titleHi: 'UPI भुगतान प्राप्त हुआ',
         descriptionEn: '₹6,000 received from Harishankar Pawar via UPI.',
@@ -674,7 +727,7 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
         link: '/payments',
       },
       {
-        id: 'n3',
+        userId,
         titleEn: 'High Due Reminder',
         titleHi: 'बकाया राशि अनुस्मारक',
         descriptionEn: 'Mahendra Chouhan has ₹16,900 pending balance.',
@@ -687,4 +740,49 @@ export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
       },
     ],
   });
+}
+
+export const seedInitialData = async (options?: { resetAdmin?: boolean }) => {
+  const passwordHash = await bcrypt.hash('Admin@123', 10);
+
+  let adminUser = await prisma.user.findUnique({
+    where: { email: 'vikram@shreepashuaahar.in' },
+  });
+
+  if (options?.resetAdmin) {
+    adminUser = await prisma.user.upsert({
+      where: { email: 'vikram@shreepashuaahar.in' },
+      update: {
+        name: 'Vikram Verma',
+        passwordHash,
+        role: 'admin',
+        businessName: 'Shree Pashu Aahar Kendra',
+        mobile: '9826104500',
+        plan: 'enterprise',
+      },
+      create: {
+        name: 'Vikram Verma',
+        email: 'vikram@shreepashuaahar.in',
+        passwordHash,
+        role: 'admin',
+        businessName: 'Shree Pashu Aahar Kendra',
+        mobile: '9826104500',
+        plan: 'enterprise',
+      },
+    });
+  } else if (!adminUser) {
+    adminUser = await prisma.user.create({
+      data: {
+        name: 'Vikram Verma',
+        email: 'vikram@shreepashuaahar.in',
+        passwordHash,
+        role: 'admin',
+        businessName: 'Shree Pashu Aahar Kendra',
+        mobile: '9826104500',
+        plan: 'enterprise',
+      },
+    });
+  }
+
+  await seedVikramWorkspace(adminUser.id);
 };

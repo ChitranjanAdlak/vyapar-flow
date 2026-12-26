@@ -18,9 +18,12 @@ export async function ensureSeeded(
   try {
     if (!seedingPromise) {
       seedingPromise = (async () => {
-        const userCount = await prisma.user.count();
-        if (userCount === 0) {
-          await seedInitialData({ resetAdmin: true });
+        const vikram = await prisma.user.findUnique({
+          where: { email: 'vikram@shreepashuaahar.in' },
+          include: { settings: true },
+        });
+        if (!vikram || !vikram.settings) {
+          await seedInitialData({ resetAdmin: !vikram });
         }
         seeded = true;
       })().finally(() => {

@@ -417,33 +417,39 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="h-52 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={outstandingOverviewData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={52}
-                  outerRadius={80}
-                  paddingAngle={3}
-                >
-                  {outstandingOverviewData.map((entry) => (
-                    <Cell key={entry.id} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: tooltipBg,
-                    borderColor: tooltipBorder,
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                  }}
-                  formatter={(value: number) => formatCurrency(value)}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+            {outstandingOverviewData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                {t.common.noData}
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={outstandingOverviewData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={52}
+                    outerRadius={80}
+                    paddingAngle={3}
+                  >
+                    {outstandingOverviewData.map((entry) => (
+                      <Cell key={entry.id} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: tooltipBg,
+                      borderColor: tooltipBorder,
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                    }}
+                    formatter={(value: number) => formatCurrency(value)}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </div>
 
           <div className="space-y-2 mt-2 flex-1">
@@ -486,7 +492,22 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {recentTransactions.map((tx) => (
+            {recentTransactions.length === 0 ? (
+              <div className="py-10 text-center space-y-3">
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                  {t.common.noData}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCustomerModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t.customers.addCustomer}
+                </button>
+              </div>
+            ) : (
+              recentTransactions.map((tx) => (
               <Link
                 key={tx.id}
                 to={`/customers/${tx.customerId}`}
@@ -532,7 +553,8 @@ export const DashboardPage: React.FC = () => {
                   </p>
                 </div>
               </Link>
-            ))}
+            ))
+            )}
           </div>
         </div>
       </div>

@@ -29,9 +29,10 @@ const settingsSchema = z.object({
   ownerEmail: z.string().trim().email(),
 });
 
-settingsRouter.get('/', async (_req, res, next) => {
+settingsRouter.get('/', async (req, res, next) => {
   try {
-    const settings = await prisma.businessSettings.findUnique({ where: { id: 'default' } });
+    const userId = req.user!.userId;
+    const settings = await prisma.businessSettings.findUnique({ where: { userId } });
     res.json({ settings });
   } catch (err) {
     next(err);
@@ -40,11 +41,12 @@ settingsRouter.get('/', async (_req, res, next) => {
 
 settingsRouter.put('/', async (req, res, next) => {
   try {
+    const userId = req.user!.userId;
     const input = settingsSchema.parse(req.body);
     const settings = await prisma.businessSettings.upsert({
-      where: { id: 'default' },
+      where: { userId },
       update: input,
-      create: { id: 'default', ...input },
+      create: { userId, ...input },
     });
     res.json({ settings });
   } catch (err) {

@@ -1,82 +1,86 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
-import { seedInitialData } from '../lib/seedData.js';
+import {
+  buildDefaultSettingsForUser,
+  clearUserWorkspaceData,
+  seedVikramWorkspace,
+} from '../lib/seedData.js';
 
 export const bootstrapRouter = Router();
 
 bootstrapRouter.use(requireAuth);
 
-bootstrapRouter.get('/bootstrap', async (_req, res, next) => {
-  try {
-    const [
-      customers,
-      deliveries,
-      payments,
-      drivers,
-      driverTrips,
-      driverPayments,
-      settings,
-      notifications,
-    ] = await Promise.all([
-      prisma.customer.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.delivery.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.payment.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.driver.findMany({ orderBy: { joinedDate: 'desc' } }),
-      prisma.driverTrip.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.driverPayment.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.businessSettings.findUnique({ where: { id: 'default' } }),
-      prisma.notification.findMany({ orderBy: { createdAt: 'desc' }, take: 30 }),
-    ]);
+async function fetchUserBootstrap(userId: string) {
+  let settings = await prisma.businessSettings.findUnique({ where: { userId } });
+  if (!settings) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (user) {
+      settings = await prisma.businessSettings.create({
+        data: buildDefaultSettingsForUser({
+          userId: user.id,
+          ownerName: user.name,
+          ownerEmail: user.email,
+          businessName: user.businessName || `${user.name} Pashu Aahar`,
+          mobile: user.mobile ?? undefined,
+        }),
+      });
+    }
+  }
 
-    res.json({
-      customers,
-      deliveries,
-      payments,
-      drivers,
-      driverTrips,
-      driverPayments,
-      settings,
-      notifications,
-    });
+  const [
+    customers,
+    deliveries,
+    payments,
+    drivers,
+    driverTrips,
+    driverPayments,
+    notifications,
+  ] = await Promise.all([
+    prisma.customer.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+    prisma.delivery.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+    prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+    prisma.driver.findMany({ where: { userId }, orderBy: { joinedDate: 'desc' } }),
+    prisma.driverTrip.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+    prisma.driverPayment.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
+    prisma.notification.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    }),
+  ]);
+
+  return {
+    customers,
+    deliveries,
+    payments,
+    drivers,
+    driverTrips,
+    driverPayments,
+    settings,
+    notifications,
+  };
+}
+
+bootstrapRouter.get('/bootstrap', async (req, res, next) => {
+  try {
+    const payload = await fetchUserBootstrap(req.user!.userId);
+    res.json(payload);
   } catch (err) {
     next(err);
   }
 });
 
-bootstrapRouter.post('/reset-demo', async (_req, res, next) => {
+bootstrapRouter.post('/reset-demo', async (req, res, next) => {
   try {
-    await seedInitialData({ resetAdmin: false });
-    const [
-      customers,
-      deliveries,
-      payments,
-      drivers,
-      driverTrips,
-      driverPayments,
-      settings,
-      notifications,
-    ] = await Promise.all([
-      prisma.customer.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.delivery.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.payment.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.driver.findMany({ orderBy: { joinedDate: 'desc' } }),
-      prisma.driverTrip.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.driverPayment.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.businessSettings.findUnique({ where: { id: 'default' } }),
-      prisma.notification.findMany({ orderBy: { createdAt: 'desc' }, take: 30 }),
-    ]);
-
-    res.json({
-      customers,
-      deliveries,
-      payments,
-      drivers,
-      driverTrips,
-      driverPayments,
-      settings,
-      notifications,
-    });
+    const userId = req.user!.userId;
+    if (req.user!.email === 'vikram@shreepashuaahar.in') {
+      await seedVikramWorkspace(userId);
+    } else {
+      await clearUserWorkspaceData(userId);
+    }
+    const payload = await fetchUserBootstrap(userId);
+    res.json(payload);
   } catch (err) {
     next(err);
   }
