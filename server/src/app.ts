@@ -9,6 +9,7 @@ import { driverRouter } from './routes/driverRoutes.js';
 import { settingsRouter } from './routes/settingsRoutes.js';
 import { notificationRouter } from './routes/notificationRoutes.js';
 import { assistantRouter } from './routes/assistantRoutes.js';
+import { ensureSeeded } from './middleware/ensureSeeded.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -20,6 +21,8 @@ export function createApp() {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'pashu-aahar-api', timestamp: new Date().toISOString() });
   });
+
+  app.use('/api', ensureSeeded);
 
   app.use('/api/auth', authRouter);
   app.use('/api', bootstrapRouter);
